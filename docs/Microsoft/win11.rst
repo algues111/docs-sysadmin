@@ -30,7 +30,7 @@ Windows 11
       :link-type: doc
       :class-card: dh-card
 
-      SFC, DISM, CHKDSK, nettoyage de disque et dépannage.
+      SFC, DISM, CHKDSK, nettoyage de disque, profils et dépannage.
 
 .. toctree::
    :hidden:

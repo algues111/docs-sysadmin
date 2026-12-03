@@ -509,6 +509,169 @@ semble bloquée à un pourcentage.
 
 ---------------------------------------------
 
+Suppression d'un Profil Utilisateur (sysdm.cpl)
+=================================================
+
+La boîte **Profils des utilisateurs** des Propriétés système est la méthode
+propre pour supprimer un profil local : elle supprime le **dossier du profil**
+(``C:\Users\<user>``) **et** l'entrée de registre associée en une seule
+opération. Supprimer uniquement le dossier à la main laisse l'entrée
+``ProfileList`` en place, et Windows ouvre alors un **profil temporaire** à la
+prochaine connexion.
+
+.. seealso::
+   - `Supprimer un profil utilisateur (Microsoft Learn) <https://learn.microsoft.com/fr-fr/troubleshoot/windows-server/user-profiles-and-logon/delete-user-profile>`_
+   - `Fonction DeleteProfile (userenv.h) <https://learn.microsoft.com/fr-fr/windows/win32/api/userenv/nf-userenv-deleteprofilew>`_
+   - `Scripts de nettoyage des profils orphelins (Microsoft Learn) <https://learn.microsoft.com/fr-fr/troubleshoot/windows-server/support-tools/scripts-to-cleanup-profile-folder-information-and-prevent-temp-user-profiles-from-being-created>`_
+   - `Helge Klein — Deleting a local user profile <https://helgeklein.com/blog/deleting-a-local-user-profile-not-as-easy-as-one-might-assume/>`_
+
+Procédure
+-----------
+
+.. code-block:: doscon
+
+   C:\> sysdm.cpl
+
+1. Onglet **Paramètres système avancés** (ou **Avancé**).
+2. Section **Profils des utilisateurs** > **Paramètres...**
+3. Sélectionner le profil à supprimer > **Supprimer** > confirmer.
+
+.. warning::
+   - Nécessite les droits **Administrateur** local.
+   - Le bouton **Supprimer** est grisé pour le profil de la session en cours
+     et pour tout profil encore chargé : se connecter avec un **autre compte
+     administrateur** et redémarrer si besoin.
+   - L'opération est **irréversible** : sauvegarder les données de l'utilisateur
+     (Bureau, Documents, ``.pst``, etc.) avant.
+   - Seul le **profil** est supprimé, pas le **compte** : le compte local
+     (``lusrmgr.msc``) ou AD reste en place, et un nouveau profil vierge sera
+     créé à sa prochaine connexion.
+
+Ce qui est supprimé
+---------------------
+
+La boîte de dialogue s'appuie sur l'API ``DeleteProfile`` (``userenv.dll``),
+documentée comme supprimant *« le profil utilisateur et tous les paramètres
+liés à l'utilisateur »*. Concrètement :
+
+.. list-table:: Éléments supprimés par sysdm.cpl > Supprimer
+   :widths: 45 40 15
+   :header-rows: 1
+
+   * - Élément
+     - Rôle
+     - Fiabilité
+   * - ``HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\<SID>``
+     - Entrée du profil : ``ProfileImagePath`` (chemin du dossier), ``Flags``,
+       ``State``, ``Guid`` (si domaine)…
+     - Vérifié
+   * - ``C:\Users\<user>\`` (dossier complet)
+     - Dossier du profil et tout son contenu
+     - Vérifié
+   * - ``C:\Users\<user>\NTUSER.DAT`` (+ ``.LOG1``, ``.LOG2``, ``.blf``, ``.regtrans-ms``)
+     - Ruche ``HKCU`` de l'utilisateur, montée sous ``HKEY_USERS\<SID>`` à la
+       connexion. Supprimée **en tant que fichier** avec le dossier.
+     - Vérifié
+   * - ``C:\Users\<user>\AppData\Local\Microsoft\Windows\UsrClass.dat``
+     - Ruche ``HKCU\Software\Classes``, montée sous
+       ``HKEY_USERS\<SID>_Classes``. Supprimée avec le dossier.
+     - Vérifié
+
+.. note::
+   ``HKEY_USERS\<SID>`` n'est **pas une clé persistante** : c'est simplement
+   ``NTUSER.DAT`` monté en mémoire quand l'utilisateur est connecté. Il
+   n'existe donc rien à « nettoyer » dans ``HKU`` une fois le fichier supprimé.
+
+.. important::
+   **Entrée** ``ProfileList\<SID>.bak`` : Windows renomme l'entrée en ``.bak``
+   lorsqu'il détecte un profil corrompu ou un dossier manquant. La
+   documentation Microsoft ne précise pas si ``DeleteProfile`` supprime aussi
+   cette entrée ``.bak``. Le script de nettoyage officiel Microsoft se contente
+   de la **signaler**. *À vérifier dans* ``regedit`` *après suppression et à
+   supprimer à la main si elle subsiste.*
+
+Ce qui peut rester (résidus)
+------------------------------
+
+Microsoft fournit un script dédié au nettoyage des entrées ``ProfileGuid``
+orphelines, ce qui confirme qu'elles **peuvent subsister** après une
+suppression de profil (machines jointes ou ayant été jointes à un domaine).
+Les autres clés ci-dessous sont des **retours communautaires** (Microsoft Tech
+Community) : elles sont indexées par le SID et ne sont pas documentées comme
+nettoyées par ``DeleteProfile``.
+
+.. list-table:: Clés pouvant subsister après suppression
+   :widths: 60 25 15
+   :header-rows: 1
+
+   * - Clé
+     - Contenu
+     - Fiabilité
+   * - ``HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileGuid\{GUID}``
+       (valeur ``SidString``)
+     - Correspondance GUID AD ↔ SID (domaine uniquement)
+     - Confirmé (Microsoft)
+   * - ``HKLM\SOFTWARE\Microsoft\IdentityStore\Cache\<SID>``
+     - Cache d'identité (comptes Microsoft / Entra ID)
+     - Communautaire
+   * - ``HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Group Policy\<SID>``,
+       ``...\Group Policy\State\<SID>``, ``...\Group Policy\Status\<SID>``,
+       ``...\Group Policy\DataStore\<SID>``
+     - État et historique des GPO utilisateur
+     - Communautaire
+   * - ``HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\<SID>``
+     - Applications Store (Appx) provisionnées pour l'utilisateur
+     - Communautaire
+   * - ``HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppReadiness\<SID>``
+     - Préparation des applis au premier logon
+     - Communautaire
+   * - ``HKCR\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Deployment\...\<SID>``
+     - Déploiement des paquets AppModel par utilisateur
+     - Communautaire
+   * - ``HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\UserTile``
+       (valeur ``<SID>``)
+     - Image de compte sur l'écran de connexion
+     - Communautaire
+   * - ``HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileService\References\<SID>``
+     - Compteur de références du service de profils
+     - Communautaire
+   * - ``HKLM\SOFTWARE\Microsoft\WlanSvc\ProfileSync\PerUser\<SID>`` et
+       ``HKLM\SOFTWARE\Microsoft\WcmSvc\wifinetworkmanager\features\<SID>``
+     - Paramètres Wi-Fi par utilisateur
+     - Communautaire
+
+.. tip::
+   Ces résidus sont **sans impact** dans l'immense majorité des cas : un
+   nouveau profil se crée normalement. Ne les supprimer que si un problème
+   persiste (profil temporaire, ancienne tuile sur l'écran de connexion…),
+   après un **export** de la clé (``reg export``).
+
+Alternative PowerShell
+------------------------
+
+Même résultat via WMI/CIM (``Win32_UserProfile.Delete()`` appelle la même
+logique de suppression) :
+
+.. code-block:: powershell
+
+   # Lister les profils (hors comptes système)
+   Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special } |
+       Select-Object LocalPath, SID, Loaded, LastUseTime
+
+   # Supprimer le profil d'un utilisateur
+   Get-CimInstance Win32_UserProfile |
+       Where-Object { $_.LocalPath -eq 'C:\Users\jdupont' } |
+       Remove-CimInstance
+
+**Vérifier qu'il ne reste rien dans ProfileList :**
+
+.. code-block:: powershell
+
+   Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' |
+       Select-Object PSChildName, @{n='Path';e={$_.GetValue('ProfileImagePath')}}
+
+---------------------------------------------
+
 Tableau Récapitulatif — Commandes et Outils de Maintenance
 ============================================================
 
@@ -561,6 +724,9 @@ Tableau Récapitulatif — Commandes et Outils de Maintenance
    * - **Optimize-Volume**
      - Optimisation PowerShell d'un volume
      - ``Optimize-Volume -DriveLetter C -ReTrim -Verbose``
+   * - **sysdm.cpl (Profils)**
+     - Suppression propre d'un profil (dossier + ProfileList)
+     - ``sysdm.cpl`` > Avancé > Profils des utilisateurs > Supprimer
 
 ---------------------------------------------
 
