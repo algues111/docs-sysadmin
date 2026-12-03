@@ -18,7 +18,15 @@ Réseau
 
       Tunnels IPSec et accès distants (FortiGate, client natif Windows 11).
 
+   .. grid-item-card:: 🔁 Hairpin NAT – FortiGate
+      :link: Network/hairpin-nat-fortigate
+      :link-type: doc
+      :class-card: dh-card
+
+      Joindre un serveur interne par son IP publique (VIP) depuis un autre VLAN, sans règle dédiée.
+
 .. toctree::
    :hidden:
 
    Network/vpn
+   Network/hairpin-nat-fortigate
