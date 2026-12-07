@@ -64,7 +64,7 @@ Microsoft
 .. rubric:: ☁️ Messagerie et cloud
    :class: dh-group
 
-.. grid:: 1 2 2 2
+.. grid:: 1 2 3 3
    :gutter: 3
 
    .. grid-item-card:: 📧 Exchange
@@ -91,6 +91,18 @@ Microsoft
 
          :bdg-primary-line:`Entra ID` :bdg-primary-line:`Teams` :bdg-primary-line:`Defender` :bdg-primary-line:`Purview`
 
+   .. grid-item-card:: ✉️ Compte de service mail
+      :link: Microsoft/exo-compte-service-mail
+      :link-type: doc
+      :class-card: dh-card
+
+      Envoi de mails par une application Entra ID : Graph Mail.Send limité à une
+      boîte par le RBAC Exchange, SMTP OAuth, relais et script de test.
+
+      .. card-footer::
+
+         :bdg-primary-line:`Entra ID` :bdg-primary-line:`Graph` :bdg-primary-line:`RBAC` :bdg-primary-line:`SMTP`
+
 .. toctree::
    :hidden:
 
@@ -98,3 +110,4 @@ Microsoft
    Microsoft/win11
    Microsoft/exchange
    Microsoft/ms365
+   Microsoft/exo-compte-service-mail

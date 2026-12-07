@@ -40,6 +40,13 @@ Send as permissions
     https://learn.microsoft.com/en-us/exchange/recipients-in-exchange-online/manage-permissions-for-recipients
 
 
+Compte de service d'envoi de mails
+-------------------------------------
+
+Voir :doc:`exo-compte-service-mail` (application Entra ID + Graph ``Mail.Send`` limité par le RBAC
+for Applications, SMTP OAuth, relais, script de test).
+
+
 Exchange On-Premises
 ======================================
 
